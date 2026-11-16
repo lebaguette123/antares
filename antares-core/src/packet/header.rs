@@ -1,21 +1,21 @@
 use crate::packet::error::PacketError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Apid{
+pub struct Apid {
     value: u16,
 }
-impl Apid{
-    pub fn new(value: u16) -> Result<Self, PacketError>{
-        if value > 0x07FF{
+impl Apid {
+    pub fn new(value: u16) -> Result<Self, PacketError> {
+        if value > 0x07FF {
             return Err(PacketError::InvalidApid(value));
         }
         Ok(Self { value })
     }
-    pub fn value(&self) -> u16{
+    pub fn value(&self) -> u16 {
         self.value
     }
 }
-impl TryFrom<u16> for Apid{
+impl TryFrom<u16> for Apid {
     type Error = PacketError;
 
     fn try_from(value: u16) -> Result<Self, Self::Error> {
@@ -24,20 +24,20 @@ impl TryFrom<u16> for Apid{
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PacketType{
+pub enum PacketType {
     Telemetry = 0b00,
     Telecommand = 0b01,
 }
-impl PacketType{
-    pub fn from_bit(state: bool) -> Self{
-        match state{
+impl PacketType {
+    pub fn from_bit(state: bool) -> Self {
+        match state {
             true => PacketType::Telecommand,
             false => PacketType::Telemetry,
         }
     }
 
-    pub fn to_bits(self) -> u8{
-        match self{
+    pub fn to_bits(self) -> u8 {
+        match self {
             PacketType::Telemetry => 0b00,
             PacketType::Telecommand => 0b01,
         }
@@ -45,14 +45,14 @@ impl PacketType{
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SequenceFlags{
+pub enum SequenceFlags {
     Continuation = 0b00,
     FirstSegment = 0b01,
     LastSegment = 0b10,
     Unsegmented = 0b11,
 }
-impl SequenceFlags{
-    pub fn from_bits(bits: u8) -> Self{
+impl SequenceFlags {
+    pub fn from_bits(bits: u8) -> Self {
         match (bits & 0b10 != 0, bits & 0b01 != 0) {
             (false, false) => SequenceFlags::Continuation,
             (false, true) => SequenceFlags::FirstSegment,
@@ -61,8 +61,8 @@ impl SequenceFlags{
         }
     }
 
-    pub fn to_bits(self) -> u8{
-        match self{
+    pub fn to_bits(self) -> u8 {
+        match self {
             SequenceFlags::Continuation => 0b00,
             SequenceFlags::FirstSegment => 0b01,
             SequenceFlags::LastSegment => 0b10,
@@ -72,26 +72,28 @@ impl SequenceFlags{
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SequenceCount{
+pub struct SequenceCount {
     value: u16,
 }
-impl SequenceCount{
-    pub fn new(value: u16) -> Result<Self, PacketError>{
-        if value > 0x3FFF{
+impl SequenceCount {
+    pub fn new(value: u16) -> Result<Self, PacketError> {
+        if value > 0x3FFF {
             return Err(PacketError::InvalidSequenceCount(value));
         }
         Ok(Self { value })
     }
 
-    pub fn next(self) -> Self{
-        Self { value: (self.value + 1) & 0x3FFF }
+    pub fn next(self) -> Self {
+        Self {
+            value: (self.value + 1) & 0x3FFF,
+        }
     }
 
-    pub fn value(&self) -> u16{
+    pub fn value(&self) -> u16 {
         self.value
     }
 }
-impl TryFrom<u16> for SequenceCount{
+impl TryFrom<u16> for SequenceCount {
     type Error = PacketError;
 
     fn try_from(value: u16) -> Result<Self, Self::Error> {
@@ -99,9 +101,8 @@ impl TryFrom<u16> for SequenceCount{
     }
 }
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PrimaryHeader{
+pub struct PrimaryHeader {
     packet_type: PacketType,
     secondary_header_flag: bool,
     apid: Apid,
@@ -109,8 +110,8 @@ pub struct PrimaryHeader{
     sequence_count: SequenceCount,
     packet_data_length: u16,
 }
-impl PrimaryHeader{
-    pub fn parse(bytes: &[u8; 6]) -> Result<Self, PacketError>{
+impl PrimaryHeader {
+    pub fn parse(bytes: &[u8; 6]) -> Result<Self, PacketError> {
         let packet_identification = u16::from_be_bytes([bytes[0], bytes[1]]);
         let packet_sequence_control = u16::from_be_bytes([bytes[2], bytes[3]]);
         let packet_data_length = u16::from_be_bytes([bytes[4], bytes[5]]);
@@ -124,7 +125,8 @@ impl PrimaryHeader{
         let secondary_header_flag = packet_identification & 0x0800 != 0;
         let apid = Apid::try_from(packet_identification & 0x07FF)?;
 
-        let sequence_flags = SequenceFlags::from_bits(((packet_sequence_control) >> 14 & 0x0003) as u8);
+        let sequence_flags =
+            SequenceFlags::from_bits(((packet_sequence_control) >> 14 & 0x0003) as u8);
         let sequence_count = SequenceCount::try_from(packet_sequence_control & 0x3FFF)?;
 
         Ok(Self {
@@ -137,14 +139,13 @@ impl PrimaryHeader{
         })
     }
 
-    pub fn serialize(&self) -> [u8; 6]{
-        let packet_identification =
-            ((self.packet_type.to_bits() as u16) << 12)
-                | ((self.secondary_header_flag as u16) << 11)
-                | self.apid.value();
+    pub fn serialize(&self) -> [u8; 6] {
+        let packet_identification = ((self.packet_type.to_bits() as u16) << 12)
+            | ((self.secondary_header_flag as u16) << 11)
+            | self.apid.value();
 
-        let packet_sequence_control = ((self.sequence_flags.to_bits() as u16) << 14)
-            | self.sequence_count.value();
+        let packet_sequence_control =
+            ((self.sequence_flags.to_bits() as u16) << 14) | self.sequence_count.value();
 
         let mut bytes = [0u8; 6];
         bytes[0..2].copy_from_slice(&packet_identification.to_be_bytes());
@@ -154,21 +155,21 @@ impl PrimaryHeader{
         bytes
     }
 
-    pub fn packet_data_length(&self) -> u16{
+    pub fn packet_data_length(&self) -> u16 {
         self.packet_data_length
     }
 
-    pub fn apid(&self) -> Apid{
+    pub fn apid(&self) -> Apid {
         self.apid
     }
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
     use proptest::prelude::*;
 
-    proptest!{
+    proptest! {
         #[test]
         fn stays_in_range(n in 0u16..=16383){
             let seq_count = SequenceCount::new(n).unwrap();
@@ -178,7 +179,7 @@ mod tests{
     }
 
     #[test]
-    fn test_apid_valid(){
+    fn test_apid_valid() {
         let apid1 = Apid::new(0x0000);
         let apid2 = Apid::new(0x07FF);
         assert!(apid1.is_ok());
@@ -186,7 +187,7 @@ mod tests{
     }
 
     #[test]
-    fn test_apid_invalid(){
+    fn test_apid_invalid() {
         let apid1 = Apid::new(0x0800);
         let apid2 = Apid::new(u16::MAX);
 
@@ -195,28 +196,28 @@ mod tests{
     }
 
     #[test]
-    fn round_trip(){
+    fn round_trip() {
         let values = [0x0000, 0x0001, 0x07FF];
-        for &value in values.iter(){
+        for &value in values.iter() {
             let apid = Apid::new(value).unwrap();
             assert_eq!(apid.value(), value);
         }
     }
 
     #[test]
-    fn test_packet_type_from_bit(){
+    fn test_packet_type_from_bit() {
         assert_eq!(PacketType::from_bit(false), PacketType::Telemetry);
         assert_eq!(PacketType::from_bit(true), PacketType::Telecommand);
     }
 
     #[test]
-    fn test_packet_type_to_bits(){
+    fn test_packet_type_to_bits() {
         assert_eq!(PacketType::Telemetry.to_bits(), 0b00);
         assert_eq!(PacketType::Telecommand.to_bits(), 0b01);
     }
 
     #[test]
-    fn test_sequence_flags_from_bits(){
+    fn test_sequence_flags_from_bits() {
         let values = [
             (0b00, SequenceFlags::Continuation),
             (0b01, SequenceFlags::FirstSegment),
@@ -228,18 +229,12 @@ mod tests{
             assert_eq!(SequenceFlags::from_bits(bits), expected);
         }
 
-        assert_eq!(
-            SequenceFlags::from_bits(0b100),
-            SequenceFlags::Continuation
-        );
-        assert_eq!(
-            SequenceFlags::from_bits(0b101),
-            SequenceFlags::FirstSegment
-        );
+        assert_eq!(SequenceFlags::from_bits(0b100), SequenceFlags::Continuation);
+        assert_eq!(SequenceFlags::from_bits(0b101), SequenceFlags::FirstSegment);
     }
 
     #[test]
-    fn test_sequence_flags_to_bits(){
+    fn test_sequence_flags_to_bits() {
         let values = [
             (SequenceFlags::Continuation, 0b00),
             (SequenceFlags::FirstSegment, 0b01),
@@ -253,14 +248,14 @@ mod tests{
     }
 
     #[test]
-    fn test_sequence_flags_round_trip(){
+    fn test_sequence_flags_round_trip() {
         for bits in 0b00..=0b11 {
             assert_eq!(SequenceFlags::from_bits(bits).to_bits(), bits);
         }
     }
 
     #[test]
-    fn test_wraps(){
+    fn test_wraps() {
         let seq_count = SequenceCount::new(0x3FFF).unwrap();
         let next_seq_count = seq_count.next();
         assert_eq!(next_seq_count.value(), 0);
@@ -270,7 +265,7 @@ mod tests{
     }
 
     #[test]
-    fn primary_header_serialize_writes_all_fields(){
+    fn primary_header_serialize_writes_all_fields() {
         let header = PrimaryHeader {
             packet_type: PacketType::Telecommand,
             secondary_header_flag: true,
@@ -284,7 +279,7 @@ mod tests{
     }
 
     #[test]
-    fn primary_header_parse_round_trips_serialized_values(){
+    fn primary_header_parse_round_trips_serialized_values() {
         let headers = [
             PrimaryHeader {
                 packet_type: PacketType::Telemetry,
@@ -319,7 +314,7 @@ mod tests{
         }
     }
 
-    proptest!{
+    proptest! {
         #[test]
         fn primary_header_field_round_trip(
             packet_type in any::<bool>(),
@@ -345,7 +340,7 @@ mod tests{
         }
     }
 
-    proptest!{
+    proptest! {
         #[test]
         fn primary_header_wire_round_trip(mut bytes in any::<[u8; 6]>()){
             bytes[0] &= 0x1F;
@@ -357,7 +352,7 @@ mod tests{
     }
 
     #[test]
-    fn primary_header_parse_rejects_nonzero_version(){
+    fn primary_header_parse_rejects_nonzero_version() {
         let bytes = [0x20, 0x00, 0, 0, 0, 0];
 
         assert!(matches!(

@@ -1,35 +1,47 @@
 use crate::packet::error::PacketError;
 use crate::packet::header::PrimaryHeader;
 
-pub struct Packet<'a>{
+pub struct Packet<'a> {
     pub header: PrimaryHeader,
     pub data: &'a [u8],
 }
-impl <'a> Packet<'a>{
-    pub fn parse(bytes: &'a [u8]) -> Result<Self, PacketError>{
+impl<'a> Packet<'a> {
+    pub fn parse(bytes: &'a [u8]) -> Result<Self, PacketError> {
         let length = bytes.len();
-        if length < 7{
-            return Err(PacketError::BufferTooShort{ needed: 7, available: length });
+        if length < 7 {
+            return Err(PacketError::BufferTooShort {
+                needed: 7,
+                available: length,
+            });
         }
         let header = PrimaryHeader::parse(<&[u8; 6]>::try_from(&bytes[0..6]).unwrap())?;
 
         let total = 7 + header.packet_data_length() as usize;
-        if length < total || length > total{
-            return Err(PacketError::LengthMismatch{expected: total, actual: length});
+        if length != total {
+            return Err(PacketError::LengthMismatch {
+                expected: total,
+                actual: length,
+            });
         }
         let data = &bytes[6..total];
 
         Ok(Self { header, data })
     }
 
-    pub fn serialize<'b>(&self, out: &'b mut [u8]) -> Result<&'b[u8], PacketError>{
+    pub fn serialize<'b>(&self, out: &'b mut [u8]) -> Result<&'b [u8], PacketError> {
         let data_len = self.header.packet_data_length() as usize + 1;
         let total = 6 + data_len;
-        if out.len() < total{
-            return Err(PacketError::BufferTooShort { needed: total, available: out.len() });
+        if out.len() < total {
+            return Err(PacketError::BufferTooShort {
+                needed: total,
+                available: out.len(),
+            });
         }
-        if data_len != self.data.len(){
-            return Err(PacketError::LengthMismatch{expected: total, actual: 6 + self.data.len()});
+        if data_len != self.data.len() {
+            return Err(PacketError::LengthMismatch {
+                expected: total,
+                actual: 6 + self.data.len(),
+            });
         }
 
         out[0..6].copy_from_slice(&self.header.serialize());
@@ -50,7 +62,10 @@ mod tests {
 
         let packet = Packet::parse(&bytes).unwrap();
 
-        assert_eq!(packet.header.serialize(), [0x01, 0x23, 0x40, 0x05, 0x00, 0x03]);
+        assert_eq!(
+            packet.header.serialize(),
+            [0x01, 0x23, 0x40, 0x05, 0x00, 0x03]
+        );
         assert_eq!(packet.data, &[0xAA, 0xBB, 0xCC, 0xDD]);
     }
 

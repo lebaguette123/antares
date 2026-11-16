@@ -1,3 +1,7 @@
-#![cfg_attr(not(test), no_std)]
+#![no_std]
+
+#[cfg(test)]
+extern crate std;
 
 pub mod packet;
+pub mod ring_buffer;
