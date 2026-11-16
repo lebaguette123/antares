@@ -1,0 +1,6 @@
+[package]
+name = "antares-host"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
