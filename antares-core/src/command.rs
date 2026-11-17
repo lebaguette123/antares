@@ -1,7 +1,8 @@
+mod dispatcher;
 mod error;
 
 use crate::command::error::CmdError;
-use crate::packet::{Apid, Packet, PacketType, crc16};
+use crate::packet::{crc16, Apid, Packet, PacketType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FunctionCode(u8);
