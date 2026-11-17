@@ -3,6 +3,7 @@
 #[cfg(test)]
 extern crate std;
 
+pub mod command;
+pub mod executive;
 pub mod packet;
 pub mod ring_buffer;
-pub mod executive;

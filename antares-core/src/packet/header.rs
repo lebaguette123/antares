@@ -162,6 +162,14 @@ impl PrimaryHeader {
     pub fn apid(&self) -> Apid {
         self.apid
     }
+
+    pub fn packet_type(&self) -> PacketType {
+        self.packet_type
+    }
+
+    pub fn secondary_header_flag(&self) -> bool {
+        self.secondary_header_flag
+    }
 }
 
 #[cfg(test)]

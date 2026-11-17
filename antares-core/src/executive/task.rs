@@ -1,43 +1,41 @@
 use crate::executive::clock::Tick;
 
-pub struct Task<C>{
+pub struct Task<C> {
     period: u64,
     offset: u64,
     run: fn(Tick, &mut C),
 }
-impl <C> Task<C>{
-    pub const fn new(period: u64, offset: u64, run: fn(Tick, &mut C)) -> Result<Self, TaskError>{
-        if period == 0{
+impl<C> Task<C> {
+    pub const fn new(period: u64, offset: u64, run: fn(Tick, &mut C)) -> Result<Self, TaskError> {
+        if period == 0 {
             return Err(TaskError::InvalidPeriod);
         }
-        if offset >= period{
+        if offset >= period {
             return Err(TaskError::OffsetNotLessThanPeriod);
         }
-        Ok(
-            Self{
-                period,
-                offset,
-                run,
-            }
-        )
+        Ok(Self {
+            period,
+            offset,
+            run,
+        })
     }
 
-    pub const fn is_due(&self, tick: Tick) -> bool{
+    pub const fn is_due(&self, tick: Tick) -> bool {
         tick.value() % self.period == self.offset
     }
 
-    pub fn run(&self, tick: Tick, context: &mut C){
+    pub fn run(&self, tick: Tick, context: &mut C) {
         (self.run)(tick, context);
     }
 }
-impl <C> core::clone::Clone for Task<C>{
-    fn clone(&self) -> Self{
+impl<C> core::clone::Clone for Task<C> {
+    fn clone(&self) -> Self {
         *self
     }
 }
-impl <C> core::marker::Copy for Task<C>{}
-impl <C> core::fmt::Debug for Task<C>{
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result{
+impl<C> core::marker::Copy for Task<C> {}
+impl<C> core::fmt::Debug for Task<C> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Task")
             .field("period", &self.period)
             .field("offset", &self.offset)
@@ -46,9 +44,9 @@ impl <C> core::fmt::Debug for Task<C>{
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TaskError{
+pub enum TaskError {
     InvalidPeriod,
-    OffsetNotLessThanPeriod
+    OffsetNotLessThanPeriod,
 }
 
 #[cfg(test)]
